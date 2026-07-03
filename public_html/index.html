@@ -46,6 +46,10 @@
             animation: sparkle 1s infinite;
             filter: drop-shadow(0 0 10px gold);
         }
+        .big-fruit {
+            width: 160px;
+            height: 160px;
+        }
         @keyframes sparkle {
             0%, 100% {
                 filter: drop-shadow(0 0 10px gold) brightness(1.2);
@@ -624,9 +628,12 @@
         function popFruit(fruit, silent) {
             if (!fruit || !fruit.parentElement) return;
 
-            // スコア加算（特別なフルーツは10点）
+            // スコア加算（特別なフルーツは10点、2倍サイズのフルーツは2倍）
             const isSpecial = fruit.hasAttribute('data-special');
-            score += isSpecial ? 10 : 1;
+            const isBig = fruit.hasAttribute('data-big');
+            let points = isSpecial ? 10 : 1;
+            if (isBig) points *= 2;
+            score += points;
             updateScore();
 
             // 効果音再生（ボーナスフルーツはキラリン、通常はドギュン）
@@ -677,12 +684,20 @@
             totalSpawnedFruits++;
             saveState();
             const isSpecial = totalSpawnedFruits % 50 === 0; // 50個目ごとに特別なフルーツ
+            // スコアが100以上のとき、50分の1の確率で2倍サイズのフルーツを出現させる（得点2倍）
+            const isBig = score >= 100 && Math.random() < 1 / 50;
 
             const fruit = document.createElement('div');
-            fruit.className = isSpecial ? 'fruit special-fruit' : 'fruit';
+            let className = 'fruit';
+            if (isSpecial) className += ' special-fruit';
+            if (isBig) className += ' big-fruit';
+            fruit.className = className;
             fruit.setAttribute('data-fruit-id', Date.now());
             if (isSpecial) {
                 fruit.setAttribute('data-special', 'true');
+            }
+            if (isBig) {
+                fruit.setAttribute('data-big', 'true');
             }
 
             // ランダムなフルーツ画像

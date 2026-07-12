@@ -328,14 +328,36 @@
         const BGM_SRC = 'sounds/bgm.mp3';
         let bgmAudio = null;
 
+        function createBgmAudio() {
+            const audio = new Audio(BGM_SRC);
+            audio.loop = true;
+            audio.volume = 0.35;
+            return audio;
+        }
+
         function startBgm() {
             try {
-                if (!bgmAudio) {
-                    bgmAudio = new Audio(BGM_SRC);
-                    bgmAudio.loop = true;
-                    bgmAudio.volume = 0.35;
+                // 要素が無い、またはエラー状態なら作り直す。
+                // （Androidでアプリを閉じて開き直した後などに、既存の要素が
+                //  破棄・エラー状態になり再生できなくなる問題への対策）
+                if (!bgmAudio || bgmAudio.error) {
+                    bgmAudio = createBgmAudio();
                 }
-                bgmAudio.play().catch(() => { /* 自動再生がブロックされても続行 */ });
+                const target = bgmAudio;
+                const playPromise = target.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(() => {
+                        // 再生に失敗したら要素を作り直して一度だけ再試行する。
+                        // （自動再生ブロックではなく、要素が壊れているケースの救済）
+                        if (bgmAudio === target && gameActive) {
+                            bgmAudio = createBgmAudio();
+                            const retry = bgmAudio.play();
+                            if (retry && typeof retry.catch === 'function') {
+                                retry.catch(() => { /* 自動再生がブロックされても続行 */ });
+                            }
+                        }
+                    });
+                }
             } catch (e) { /* BGMが鳴らせなくても続行 */ }
         }
 
@@ -347,6 +369,16 @@
                 }
             } catch (e) { /* 続行 */ }
         }
+
+        // 画面がバックグラウンドに移ったらBGMを止め、復帰時にゲーム中なら再開する。
+        // （iOSのPWAでバックグラウンドでもBGMが鳴り続ける問題への対策）
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopBgm();
+            } else if (gameActive) {
+                startBgm();
+            }
+        });
 
         // フルーツ画像のリスト
         const fruitImages = [
